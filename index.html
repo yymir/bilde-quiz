@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="nb"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Hvilket år?</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#17231f;color:#f5f1e6;font:18px/1.45 system-ui,sans-serif}
+main{max-width:640px;min-height:100dvh;margin:auto;padding:14px 16px 24px;display:flex;flex-direction:column;gap:14px}
+h1{font-size:40px;line-height:1.1;margin:14vh 0 0}
+p{margin:0}
+button{font:inherit;color:inherit;border:0;border-radius:10px;min-height:52px;padding:0 18px;background:#2c3f38;cursor:pointer;touch-action:manipulation}
+button:focus-visible,input:focus-visible{outline:3px solid #fff;outline-offset:2px}
+.hjem{color:#f5f1e6;background:#2c3f38;border-radius:10px;padding:8px 14px;text-decoration:none}
+.knapp{display:flex;align-items:center;justify-content:center;min-height:120px;margin-top:14px;border-radius:14px;background:#f2b632;color:#17231f;font-size:32px;font-weight:700;text-decoration:none}
+.liten{align-self:center;min-height:44px;padding:9px 22px;border-radius:10px;background:#2c3f38;color:#f5f1e6;text-decoration:none}
+.knapp+.liten{margin-top:auto;margin-bottom:6vh}
+.liten:focus-visible,.hjem:focus-visible,.knapp:focus-visible{outline:3px solid #fff;outline-offset:2px}
+.hoved{background:#f2b632;color:#17231f;font-weight:700;flex:1}
+.topp{display:flex;justify-content:space-between;align-items:center;color:#b9c7bf;font-variant-numeric:tabular-nums}
+.foto{display:block;width:100%;height:48dvh;object-fit:contain;background:#0e1714;border-radius:6px}
+.aar{display:flex;align-items:center;justify-content:space-between}
+.aar output{font-size:54px;font-weight:700;line-height:1;font-variant-numeric:tabular-nums}
+.aar button{width:64px;font-size:28px;padding:0}
+input[type=range]{width:100%;height:36px;margin:0;accent-color:#f2b632}
+.skala{display:flex;justify-content:space-between;color:#b9c7bf;font-size:15px;margin-top:-10px}
+.rad{display:flex;gap:10px}
+#felt{display:flex;flex-direction:column;gap:14px}
+.fasit{display:flex;flex-direction:column;gap:8px;min-height:136px}
+.fasit strong{font-size:26px;color:#f2b632}
+.dempet{color:#b9c7bf}
+.sum{font-size:64px;font-weight:700;line-height:1}
+ol{list-style:none;margin:0;padding:0}
+li{display:grid;grid-template-columns:104px 1fr;gap:12px;padding:12px 0;border-top:1px solid #2c3f38}
+li img{width:104px;height:78px;object-fit:cover;border-radius:4px}
+li b{font-size:22px}li small{display:block;color:#b9c7bf;font-size:15px}
+</style></head><body><main id="app"></main>
+<script src="last.js"></script>
+<script>
+const BILDER=QUIZ.bilder,MIN=QUIZ.fraAar,MAKS=QUIZ.tilAar,START=QUIZ.startAar,TOPP=poengFor(0),app=document.getElementById('app');
+document.title=VALGT?QUIZ.tittel:'Hvilket år?';
+const NOKKEL='bildequiz-'+NAVN+'-'+BILDER.map(b=>b.fil+b.aar).join('.');
+const poeng=(b,g)=>poengFor(Math.abs(b.aar-g));
+let s={i:-1,svar:[]};
+try{s=JSON.parse(localStorage.getItem(NOKKEL))||s}catch(e){}
+// Adressen med ?ny (eller &ny) glemmer tidligere svar og starter forfra
+const adr=new URL(location.href);
+if(adr.searchParams.has('ny')){
+  s={i:-1,svar:[]};
+  try{Object.keys(localStorage).filter(k=>VALGT?k===NOKKEL:k.startsWith('bildequiz-')).forEach(k=>localStorage.removeItem(k))}catch(e){}
+  adr.searchParams.delete('ny');try{history.replaceState(null,'',adr)}catch(e){}
+}
+const lagre=()=>{try{localStorage.setItem(NOKKEL,JSON.stringify(s))}catch(e){}};
+function vis(){
+  scrollTo(0,0);
+  if(!VALGT)return hjem();
+  if(s.i<0)start();else if(s.i<BILDER.length)sporsmal();else slutt();
+}
+const HJEM='<a class="hjem" href="index.html">Hjem</a>';
+function hjem(){
+  app.innerHTML=`<h1>Hvilket år?</h1><p>Gjett hvilket år bildene er tatt.</p>${RUNDER.map((r,i)=>`<a class="${i?'liten':'knapp'}" href="?quiz=${encodeURIComponent(r.mappe)}">${i?esc(r.navn):'Start '+esc(r.navn.toLowerCase())}</a>`).join('')}`;
+}
+function start(){
+  app.innerHTML=`<div class="topp">${HJEM}</div><h1>${esc(QUIZ.tittel)}</h1><p>${BILDER.length} ${esc(QUIZ.intro)}</p><p>${poengregler().join('<br>')}</p><div class="rad"><button class="hoved">Start</button></div>`;
+  app.querySelector('.hoved').onclick=()=>{s.i=0;lagre();vis()};
+}
+const sum=()=>BILDER.reduce((a,b,i)=>a+(s.svar[i]==null?0:poeng(b,s.svar[i])),0);
+function sporsmal(){
+  const b=BILDER[s.i],n=BILDER.length,gjettet=s.svar[s.i]!=null;
+  app.innerHTML=`<div class="topp">${HJEM}<span>Bilde ${s.i+1} av ${n}</span><span id="sum">${sum()} poeng</span></div>
+  <img class="foto" src="${src(b)}" alt="Bilde ${s.i+1}"><div id="felt"></div>`;
+  gjettet?svar(b):gjett();
+  if(BILDER[s.i+1])new Image().src=src(BILDER[s.i+1]);
+}
+function gjett(){
+  let v=START;
+  document.getElementById('felt').innerHTML=`<div class="aar"><button id="ned" aria-label="Ett år tidligere">−</button><output id="ut"></output><button id="opp" aria-label="Ett år senere">+</button></div>
+  <input id="r" type="range" min="${MIN}" max="${MAKS}" aria-label="Årstall"><div class="skala"><span>${MIN}</span><span>${MAKS}</span></div>
+  <div class="rad"><button id="ok" class="hoved">Gjett</button></div>`;
+  const r=document.getElementById('r'),ut=document.getElementById('ut');
+  const sett=x=>{v=Math.min(MAKS,Math.max(MIN,x));r.value=v;ut.textContent=v};sett(v);
+  r.oninput=()=>sett(+r.value);
+  document.getElementById('ned').onclick=()=>sett(v-1);
+  document.getElementById('opp').onclick=()=>sett(v+1);
+  document.getElementById('ok').onclick=()=>{s.svar[s.i]=v;lagre();svar(BILDER[s.i])};
+}
+function svar(b){
+  const g=s.svar[s.i],p=poeng(b,g),d=Math.abs(b.aar-g);
+  document.getElementById('sum').textContent=sum()+' poeng';
+  document.getElementById('felt').innerHTML=`<div class="fasit" role="status"><div class="aar"><output>${b.aar}</output><strong>${p} poeng</strong></div>
+  <p>${esc(b.tekst)}</p><p class="dempet">Du gjettet ${g}. ${d?`${d} år unna.`:'Helt riktig!'}</p></div>
+  <div class="rad"><button id="ok" class="hoved">${s.i+1<BILDER.length?'Neste bilde':'Se resultatet'}</button></div>`;
+  const ok=document.getElementById('ok');
+  const vist=Date.now(); // et dobbelttrykk på Gjett skal ikke hoppe over svaret
+  ok.onclick=()=>{if(Date.now()-vist<500)return;s.i++;lagre();vis()};
+}
+function slutt(){
+  const t=sum();
+  app.innerHTML=`<div class="topp">${HJEM}</div><p>Du fikk</p><p class="sum">${t}</p><p>av ${BILDER.length*TOPP} mulige poeng</p><ol>${BILDER.map((b,i)=>`<li><img src="${src(b)}" alt="" loading="lazy"><div><b>${b.aar}</b><small>${esc(b.tekst)}</small><small>Du gjettet ${s.svar[i]}: ${poeng(b,s.svar[i])} poeng</small></div></li>`).join('')}</ol><div class="rad"><button id="om">Start på nytt</button>${QUIZ.neste?'<button id="neste" class="hoved">Neste runde</button>':''}</div>`;
+  if(QUIZ.neste)document.getElementById('neste').onclick=()=>{location.search='?quiz='+encodeURIComponent(QUIZ.neste)};
+  document.getElementById('om').onclick=()=>{s={i:-1,svar:[]};lagre();vis()};
+}
+vis();
+</script></body></html>
